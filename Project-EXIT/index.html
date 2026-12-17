@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#070d13" />
+  <meta name="description" content="Project E.X.I.T. V6 — WebGL 3D research facility survival game with optional AI assistant" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./css/style.css?v=7.0.0" />
+  <title>PROJECT E.X.I.T. | V7 QUEST + BASE</title>
+</head>
+<body>
+<div id="gameRoot" class="game-root">
+  <header class="top-hud">
+    <div class="identity">
+      <span class="identity-mark">E<span>X</span></span>
+      <div><strong>PROJECT <em>E.X.I.T.</em></strong><small>撤離行動 <span class="version">V7.0 / WEBGL 3D · AI QUEST · BASE</span></small></div>
+    </div>
+    <div class="top-objective"><span class="eyebrow">主線任務 / MAIN OBJECTIVE</span><strong>回收研究晶片 · 前往撤離點</strong></div>
+    <div class="top-stat hp-stat"><small>生命值 HP</small><strong id="hpValue">100 / 100</strong><div class="meter"><i id="hpBar"></i></div></div>
+    <div class="top-stat"><small>剩餘時間</small><strong id="timeValue">05:00</strong><div class="meter time"><i id="timeBar"></i></div></div>
+    <div class="top-stat narrow"><small>基地資源</small><strong id="baseValue">12</strong></div>
+    <button class="hud-btn" id="v7TerminalBtn" type="button" title="基地／AI任務／NPC／歷史">▤ <span>基地／AI任務</span></button>
+    <button class="hud-btn" id="restartBtn" title="返回基地 (R)" type="button">↻ <span>基地</span></button>
+  </header>
+
+  <main class="main-stage">
+    <section class="scene-shell" aria-label="可互動遊戲主場景">
+      <div id="sceneView" class="scene-view" tabindex="0" aria-label="真正 WebGL 3D 研究大樓；WASD 移動、拖曳轉向、看得見立體敵人與受擊反應">
+        <div id="sceneCamera" class="scene-camera" aria-hidden="true"></div>
+        <canvas id="firstPersonCanvas" class="first-person-canvas" aria-label="真正 GPU 3D 場景：研究大樓立體幾何、深度遮擋、可見立體敵人"></canvas>
+        <div class="weapon-swing" aria-hidden="true">⚔</div>
+        <div class="scene-darken" aria-hidden="true"></div>
+        <div class="scene-rain" aria-hidden="true"></div>
+        <div class="scene-top">
+          <span class="scene-flag">● FIELD OPERATIONS</span>
+          <span class="scene-place" id="zoneName">西側研究走廊 · B2</span>
+          <span class="scene-coord" id="coordDisplay">X 02 / Y 12</span>
+        </div>
+        <div class="objective-pin" id="objectivePin"><i>◇</i><span id="objectivePinText">主目標 · 研究晶片</span></div>
+        <div class="scene-hotspots" id="sceneHotspots" aria-label="場景互動目標"></div>
+        <div class="scene-message" id="sceneMessage" aria-live="polite">真 3D 探索：WASD 移動／滑鼠拖曳轉向；遇敵按 Space 攻擊。AI 不會打斷移動。</div>
+        <div class="scene-bottom">
+          <span id="navStatus">◉ 自由探索</span>
+          <span><kbd>WASD</kbd> 移動 <kbd>← →</kbd> 轉向 <kbd>F</kbd> 調查 <kbd>E</kbd> 撤離 <kbd>Space</kbd> 攻擊 <kbd>J</kbd> 食用乾糧</span>
+        </div>
+        <section class="combat-modal" id="combatPanel" hidden aria-label="戰鬥介面">
+          <div class="combat-head"><span>⚠ HOSTILE CONTACT</span><span id="combatTitle">敵人</span></div>
+          <div class="enemy-hp-line"><span id="combatEnemyHp">Enemy HP -- / --</span><div class="meter red"><i id="combatEnemyBar"></i></div></div>
+          <div class="battle-log" id="combatLog">遭遇敵人！</div>
+          <div class="combat-actions">
+            <button class="action danger" id="attackBtn" type="button">攻擊</button>
+            <button class="action" id="shootBtn" type="button">射擊（消耗彈藥）</button>
+            <button class="action" id="defendBtn" type="button">防禦</button>
+            <button class="action" id="combatMedkitBtn" type="button">醫療包</button>
+            <button class="action muted" id="fleeBtn" type="button">撤退</button>
+          </div>
+        </section>
+        <section class="status-overlay" id="overlay" hidden>
+          <div class="overlay-card"><span id="overlayKicker">MISSION STATUS</span><h2 id="overlayTitle">撤離成功</h2><p id="overlayMessage"></p><button class="action primary" id="overlayRestart" type="button">再玩一次</button></div>
+        </section>
+      </div>
+    </section>
+
+    <aside class="ai-panel" aria-label="固定 AI Director 面板">
+      <div class="ai-heading"><div class="ai-logo">△</div><div><strong>AI ASSISTANT</strong><small>即時參考 · 不阻擋行動</small></div><span class="ai-online">● 輔助模式</span></div>
+      <div class="ai-scroll">
+        <div class="ai-kicker"><span>即時局勢</span><span class="ai-badge" id="statusLabel">探索中</span></div>
+        <div class="current-state" id="aiAnalysis">正在讀取玩家狀態…</div>
+        <div class="ai-kicker"><span>建議行動</span><span class="ai-badge warning" id="riskLabel">風險：低</span></div>
+        <ol class="advice-list" id="aiAdvice"></ol>
+        <div class="ai-note">探索、戰鬥與撤離都不需 AI 同意。下方僅在你主動點擊時提供事件選項。</div>
+        <button class="action primary full" type="button" id="eventBtn">✦ 取得選用事件建議</button>
+        <div class="ai-kicker"><span>AI 動態事件</span><span class="ai-badge" id="directorMode">離線規則</span></div>
+        <div class="director-result" id="directorResult" aria-live="polite">AI 不會自動打斷行動。想獲得額外事件時，再主動按上方按鈕。</div>
+        <div class="event-options" id="eventOptions" aria-label="AI 事件選項"></div>
+        <button class="action muted full" id="dismissEventBtn" type="button" hidden>收起建議，繼續探索</button>
+        <div class="event-outcome" id="eventOutcome" aria-live="polite"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="bottom-hud">
+    <section class="hud-section minimap-section">
+      <div class="section-title">◈ 設施平面圖 <span>B2 / 研究區</span></div>
+      <canvas id="gameCanvas" aria-label="可點選導航的小地圖"></canvas>
+      <div class="map-caption"><span><i class="dot blue"></i>玩家</span><span><i class="dot purple"></i>晶片</span><span><i class="dot green"></i>撤離</span></div>
+    </section>
+    <section class="hud-section mission-section">
+      <div class="section-title">◈ 任務目標 <span id="enemyCount">0 KILLS</span></div>
+      <p class="mission-primary" id="missionProgress">○ 回收研究資料晶片</p>
+      <strong id="sideMissionTitleHero">支線任務</strong>
+      <p class="side-progress" id="sideMissionProgressHero">等待指派</p>
+      <button id="claimMissionBtn" type="button" class="text-button">領取支線獎勵</button>
+      <div class="tiny-info" id="shieldStatus">防護：無</div>
+    </section>
+    <section class="hud-section action-section">
+      <div class="section-title">◈ 行動終端 <span id="turnValue">STEP 000</span></div>
+      <div class="quick-actions">
+        <button class="quick-button" id="inspectBtn" type="button"><b>⌖</b>調查 <small>F</small></button>
+        <button class="quick-button" id="healBtn" type="button"><b>✚</b>治療 <small>H</small></button>
+        <button class="quick-button" id="extractBtn" type="button"><b>⇢</b>撤離 <small>E</small></button>
+        <button class="quick-button" id="stopNavBtn" type="button"><b>■</b>停止 <small>ESC</small></button>
+      </div>
+      <div class="inventory-grid">
+        <div class="inv-item"><span>◈</span><strong id="intelCount">0</strong><small>晶片</small></div>
+        <div class="inv-item"><span>◉</span><strong id="waterCount">0</strong><small>飲水</small></div>
+        <div class="inv-item"><span>✚</span><strong id="medkitCount">0</strong><small>醫療包</small></div>
+        <div class="inv-item"><span>⚔</span><strong id="killCount">0</strong><small>擊殺</small></div>
+      </div>
+      <div class="touch-controls" aria-label="觸控方向操作">
+        <button data-dir="left" type="button">◀</button><button data-dir="up" type="button">▲</button><button data-dir="down" type="button">▼</button><button data-dir="right" type="button">▶</button>
+      </div>
+    </section>
+    <section class="hud-section log-section">
+      <div class="section-title">◈ 事件紀錄 <span>LIVE LOG</span></div>
+      <ul class="log-list" id="logList" aria-live="polite"></ul>
+    </section>
+  </footer>
+</div>
+<div id="v7Drawer" class="v7-backdrop" hidden aria-label="基地與 AI 任務終端">
+  <section class="v7-terminal" role="dialog" aria-modal="true" aria-label="基地與 AI 任務終端">
+    <header class="v7-terminal-head"><div><strong>PROJECT E.X.I.T. / OPERATIONS</strong><small>V7 基地 · Quest Agent · NPC RAG · 跨局紀錄</small></div><button id="v7CloseBtn" class="hud-btn" type="button">✕ 關閉</button></header>
+    <nav class="v7-tabs" aria-label="終端功能"><button data-v7-tab="base" type="button">⌂ 基地</button><button data-v7-tab="quest" type="button">◇ AI 任務</button><button data-v7-tab="npc" type="button">☏ NPC / RAG</button><button data-v7-tab="history" type="button">▤ 遊玩紀錄</button></nav>
+    <div id="v7TerminalBody" class="v7-terminal-body"></div>
+    <p id="v7Notice" class="v7-notice" aria-live="polite">基地已就緒。</p>
+  </section>
+</div>
+<script type="module" src="./js/game.js?v=7.0.0"></script>
+</body>
+</html>
